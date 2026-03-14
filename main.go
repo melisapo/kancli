@@ -5,6 +5,8 @@ import (
 	"os"
 
 	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/textarea"
+	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -17,6 +19,15 @@ const (
 	todo status = iota
 	inProgress
 	done
+)
+
+/* MODEL MANAGEMENT */
+
+var models []tea.Model
+
+const (
+	model status = iota
+	form
 )
 
 /* STYLING */
@@ -162,6 +173,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.Next()
 		case "enter":
 			m.MoveToNext()
+		case "n":
+			models[model] = m // save the state of the current model
+			return models[form].Update(nil)
 		}
 	}
 	var cmd tea.Cmd
@@ -202,8 +216,40 @@ func (m Model) View() string {
 	}
 }
 
+/* FORM MODEL */
+type Form struct {
+	title       textinput.Model
+	description textarea.Model
+}
+
+func NewForm() *Form {
+	form := &Form{}
+	form.title = textinput.New()
+	form.title.Focus()
+	form.description = textarea.New()
+	return form
+}
+
+func (m Form) Init() tea.Cmd {
+	return nil
+}
+
+func (m Form) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.KeyMsg:
+		if 
+	}
+}
+
+func (m Form) View() string {
+	return "something"
+}
+
 func main() {
-	m := New()
+	models := []tea.Model{
+		New(), NewForm(),
+	}
+	m := models[model]
 	p := tea.NewProgram(m, tea.WithAltScreen())
 
 	if _, err := p.Run(); err != nil {
