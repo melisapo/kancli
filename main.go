@@ -49,6 +49,10 @@ type Task struct {
 	description string
 }
 
+func NewTask(status status, title, description string) Task {
+	return Task{status: status, title: title, description: description}
+}
+
 // change task status
 func (t *Task) Next() {
 	if t.status == done {
@@ -175,8 +179,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.MoveToNext()
 		case "n":
 			models[model] = m // save the state of the current model
+			models[form] = NewForm(m.focused)
 			return models[form].Update(nil)
+
 		}
+	case Task:
+		task := msg
+		return m, m.lists[task.status].InsertItem(len(m.lists[task.status].Items())-1, task)
 	}
 	var cmd tea.Cmd
 	m.lists[m.focused], cmd = m.lists[m.focused].Update(msg)
@@ -218,16 +227,21 @@ func (m Model) View() string {
 
 /* FORM MODEL */
 type Form struct {
+	focused     status
 	title       textinput.Model
 	description textarea.Model
 }
 
-func NewForm() *Form {
-	form := &Form{}
+func NewForm(focused status) *Form {
+	form := &Form{focused: focused}
 	form.title = textinput.New()
 	form.title.Focus()
 	form.description = textarea.New()
 	return form
+}
+
+func (m Form) CreateTask() tea.Msg {
+	return NewTask(m.focused, m.title.Value(), m.description.Value())
 }
 
 func (m Form) Init() tea.Cmd {
@@ -235,20 +249,39 @@ func (m Form) Init() tea.Cmd {
 }
 
 func (m Form) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
-		if 
+		switch msg.String() {
+		case "ctrl+c", "q":
+			return m, tea.Quit
+		case "enter":
+			if m.title.Focused() {
+				m.title.Blur()
+				m.description.Focus()
+				return m, textarea.Blink
+			} else {
+				models[form] = m
+				return models[model], m.CreateTask
+			}
+
+		}
+	}
+	if m.title.Focused() {
+		m.title, cmd = m.title.Update(msg)
+		return m, cmd
+	} else {
+		m.description, cmd = m.description.Update(msg)
+		return m, cmd
 	}
 }
 
 func (m Form) View() string {
-	return "something"
+	return lipgloss.JoinVertical(lipgloss.Left, m.title.View(), m.description.View())
 }
 
 func main() {
-	models := []tea.Model{
-		New(), NewForm(),
-	}
+	models = []tea.Model{New(), NewForm(todo)}
 	m := models[model]
 	p := tea.NewProgram(m, tea.WithAltScreen())
 
